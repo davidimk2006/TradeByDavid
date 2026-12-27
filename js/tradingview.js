@@ -11,7 +11,7 @@ const TradingViewManager = {
         const container = document.getElementById('tv_chart_container');
         if (!container) return;
 
-        // Clear existing iframe / widget contents
+        // Bersihkan container dan siapkan target
         container.innerHTML = `
             <div class="absolute inset-0 flex items-center justify-center bg-dark-900/80 z-10 transition-opacity duration-300" id="chart-loader">
                 <div class="flex flex-col items-center gap-3">
@@ -22,6 +22,14 @@ const TradingViewManager = {
             <div id="tv_embed_target" class="w-full h-full"></div>
         `;
 
+        const hideLoader = () => {
+            const loader = document.getElementById('chart-loader');
+            if (loader) {
+                loader.style.opacity = '0';
+                setTimeout(() => { loader.style.display = 'none'; }, 300);
+            }
+        };
+
         if (typeof TradingView !== 'undefined') {
             this.chartWidget = new TradingView.widget({
                 "autosize": true,
@@ -29,7 +37,7 @@ const TradingViewManager = {
                 "interval": timeframe,
                 "timezone": "Asia/Jakarta",
                 "theme": "dark",
-                "style": "1", // Candlestick style
+                "style": "1",
                 "locale": "id",
                 "toolbar_bg": "#151924",
                 "enable_publishing": false,
@@ -41,13 +49,25 @@ const TradingViewManager = {
                     "RSI@tv-basicstudies",
                     "MACD@tv-basicstudies",
                     "MASimple@tv-basicstudies"
-                ],
-                "onChartReady": function() {
-                    const loader = document.getElementById('chart-loader');
-                    if (loader) loader.style.opacity = '0';
-                    setTimeout(() => { if (loader) loader.style.display = 'none'; }, 300);
-                }
+                ]
             });
+
+            // Sembunyikan loader otomatis begitu iframe TradingView muncul
+            const checkIframe = setInterval(() => {
+                const iframe = container.querySelector('iframe');
+                if (iframe) {
+                    clearInterval(checkIframe);
+                    iframe.addEventListener('load', hideLoader);
+                    setTimeout(hideLoader, 1500);
+                }
+            }, 200);
+
+            // Batas aman maksimal 4 detik agar loader pasti hilang
+            setTimeout(() => {
+                clearInterval(checkIframe);
+                hideLoader();
+            }, 4000);
+
         } else {
             console.warn("TradingView script not yet ready, retrying...");
             setTimeout(() => this.initChart(symbol, timeframe), 1000);
