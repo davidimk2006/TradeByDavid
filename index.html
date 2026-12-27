@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TradeByDavid - TradingView & Gemini AI Analyzer</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            900: '#0b0e14',
+                            800: '#151924',
+                            700: '#1e2330',
+                            600: '#2a3142',
+                            500: '#364156'
+                        },
+                        brand: {
+                            cyan: '#00f2fe',
+                            blue: '#4facfe',
+                            green: '#00c853',
+                            red: '#ff3d00',
+                            purple: '#7c3aed'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Marked.js for Markdown parsing -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/styles.css">
+    <!-- TradingView Embed Widget JS -->
+    <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+</head>
+<body class="bg-dark-900 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-brand-blue selection:text-white">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-dark-800 border-b border-dark-700 sticky top-0 z-30 shadow-lg">
+        <div class="px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            
+            <!-- Logo & Title -->
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-blue to-brand-cyan flex items-center justify-center shadow-lg shadow-brand-blue/20">
+                    <i class="fa-solid me-0 fa-chart-line text-slate-900 text-xl font-bold"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                        TradeByDavid <span class="text-xs px-2 py-0.5 rounded-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-medium">Gemini AI v2.0</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Analisis Chart & Berita Trading Real-time</p>
+                </div>
+            </div>
+
+            <!-- Quick Symbol Selector -->
+            <div class="flex items-center gap-2 flex-wrap">
+                <!-- Asset Dropdown -->
+                <div class="relative">
+                    <select id="asset-select" class="bg-dark-700 text-white border border-dark-600 rounded-lg px-3 py-1.5 text-sm font-semibold focus:outline-none focus:border-brand-blue transition">
+                        <optgroup label="Crypto">
+                            <option value="BINANCE:BTCUSDT" selected>BTC/USDT (Bitcoin)</option>
+                            <option value="BINANCE:ETHUSDT">ETH/USDT (Ethereum)</option>
+                            <option value="BINANCE:SOLUSDT">SOL/USDT (Solana)</option>
+                            <option value="BINANCE:BNBUSDT">BNB/USDT (Binance)</option>
+                            <option value="BINANCE:XRPUSDT">XRP/USDT (Ripple)</option>
+                        </optgroup>
+                        <optgroup label="Forex">
+                            <option value="FX:EURUSD">EUR/USD (Euro)</option>
+                            <option value="FX:GBPUSD">GBP/USD (Pound)</option>
+                            <option value="FX:USDJPY">USD/JPY (Yen)</option>
+                            <option value="OANDA:XAUUSD">XAU/USD (Emas / Gold)</option>
+                        </optgroup>
+                        <optgroup label="Saham / Stocks">
+                            <option value="NASDAQ:NVDA">NVDA (NVIDIA)</option>
+                            <option value="NASDAQ:AAPL">AAPL (Apple)</option>
+                            <option value="NASDAQ:TSLA">TSLA (Tesla)</option>
+                            <option value="NASDAQ:MSFT">MSFT (Microsoft)</option>
+                        </optgroup>
+                    </select>
+                </div>
+
+                <!-- Timeframe Selector -->
+                <div class="flex bg-dark-700 rounded-lg p-1 border border-dark-600 text-xs font-semibold" id="timeframe-container">
+                    <button data-tf="1" class="tf-btn px-2.5 py-1 rounded hover:bg-dark-600 transition">1m</button>
+                    <button data-tf="5" class="tf-btn px-2.5 py-1 rounded hover:bg-dark-600 transition">5m</button>
+                    <button data-tf="15" class="tf-btn px-2.5 py-1 rounded hover:bg-dark-600 transition">15m</button>
+                    <button data-tf="60" class="tf-btn px-2.5 py-1 rounded bg-brand-blue text-white shadow">1H</button>
+                    <button data-tf="240" class="tf-btn px-2.5 py-1 rounded hover:bg-dark-600 transition">4H</button>
+                    <button data-tf="D" class="tf-btn px-2.5 py-1 rounded hover:bg-dark-600 transition">1D</button>
+                </div>
+            </div>
+
+            <!-- Action Controls & API Settings -->
+            <div class="flex items-center space-x-2">
+                <!-- Status Badge -->
+                <div id="api-status-badge" class="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="api-status-text">Gemini Ready</span>
+                </div>
+
+                <!-- API Settings Button -->
+                <button id="btn-open-settings" class="px-3 py-1.5 rounded-lg bg-dark-700 hover:bg-dark-600 border border-dark-600 text-sm font-medium text-slate-200 flex items-center gap-2 transition">
+                    <i class="fa-solid fa-key text-yellow-400"></i>
+                    <span class="hidden sm:inline">Kunci API</span>
+                </button>
+
+                <!-- Full AI Scan Button -->
+                <button id="btn-full-scan" class="px-4 py-1.5 rounded-lg bg-gradient-to-r from-brand-blue to-purple-600 hover:opacity-90 text-white text-sm font-semibold flex items-center gap-2 shadow-lg shadow-brand-blue/20 transition">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <span>Analisis AI Lengkap</span>
+                </button>
+            </div>
+
+        </div>
+    </header>
+
+    <!-- Main Content Workspace -->
+    <main class="flex-1 p-3 md:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 max-w-[1920px] w-full mx-auto">
+
+        <!-- Left Column: TradingView Chart & Technical Overview (lg:col-span-8) -->
+        <div class="lg:col-span-8 flex flex-col gap-4">
+            
+            <!-- TradingView Chart Container Card -->
+            <div class="bg-dark-800 rounded-xl border border-dark-700 shadow-xl overflow-hidden flex flex-col h-[520px] md:h-[620px]">
+                
+                <!-- Chart Toolbar Header -->
+                <div class="px-4 py-2.5 bg-dark-800 border-b border-dark-700 flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-center gap-2">
+                            <span id="active-symbol-title" class="font-bold text-base text-white">BTCUSDT</span>
+                            <span id="active-tf-title" class="text-xs px-2 py-0.5 rounded bg-dark-700 text-brand-cyan font-mono border border-dark-600">1H</span>
+                        </div>
+                        <span class="text-xs text-slate-400 border-l border-dark-600 pl-3 hidden sm:inline">Interactive TradingView Chart</span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button id="btn-chart-refresh" class="text-xs px-2.5 py-1 rounded bg-dark-700 hover:bg-dark-600 text-slate-300 border border-dark-600 transition" title="Muat ulang chart">
+                            <i class="fa-solid fa-rotate-right"></i>
+                        </button>
+                        <button id="btn-snapshot-data" class="text-xs px-3 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white font-medium flex items-center gap-1.5 transition">
+                            <i class="fa-solid fa-camera"></i>
+                            <span class="hidden sm:inline">Ekstrak Indikator</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- TradingView Embed Canvas -->
+                <div class="flex-1 w-full h-full relative" id="tv_chart_container">
+                    <div class="absolute inset-0 flex items-center justify-center bg-dark-900/80 z-10" id="chart-loader">
+                        <div class="flex flex-col items-center gap-3">
+                            <i class="fa-solid fa-circle-notch fa-spin text-3xl text-brand-blue"></i>
+                            <p class="text-sm text-slate-400">Memuat Chart TradingView...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Overview Panel: Technical Gauge & Key Levels Summary -->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+                <!-- TradingView Technical Gauge Widget Card -->
+                <div class="bg-dark-800 rounded-xl border border-dark-700 p-4 flex flex-col justify-between shadow-lg">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                            <i class="fa-solid fa-gauge-high text-brand-cyan"></i> Technical Summary
+                        </h3>
+                        <span class="text-[10px] text-slate-500">TradingView Rating</span>
+                    </div>
+                    <!-- TradingView Technical Analysis Widget container -->
+                    <div class="h-44 w-full relative flex items-center justify-center overflow-hidden" id="tv_technical_gauge">
+                        <div class="text-xs text-slate-500">Memuat Ringkasan Indikator...</div>
+                    </div>
+                </div>
+
+                <!-- Technical Indicator Data Cards -->
+                <div class="bg-dark-800 rounded-xl border border-dark-700 p-4 flex flex-col justify-between shadow-lg md:col-span-2">
+                    <div class="flex items-center justify-between mb-3">
+                        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                            <i class="fa-solid fa-sliders text-purple-400"></i> Metrik Teknikal Real-time
+                        </h3>
+                        <span class="text-[11px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Live Sync</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+                        <div class="bg-dark-700/60 p-2.5 rounded-lg border border-dark-600/50">
+                            <div class="text-[11px] text-slate-400 mb-1">RSI (14)</div>
+                            <div id="metric-rsi" class="text-base font-bold text-slate-200">54.2</div>
+                            <div id="metric-rsi-status" class="text-[10px] text-slate-400">Neutral</div>
+                        </div>
+
+                        <div class="bg-dark-700/60 p-2.5 rounded-lg border border-dark-600/50">
+                            <div class="text-[11px] text-slate-400 mb-1">MACD (12,26)</div>
+                            <div id="metric-macd" class="text-base font-bold text-emerald-400">+142.5</div>
+                            <div id="metric-macd-status" class="text-[10px] text-emerald-400">Bullish Crossover</div>
+                        </div>
+
+                        <div class="bg-dark-700/60 p-2.5 rounded-lg border border-dark-600/50">
+                            <div class="text-[11px] text-slate-400 mb-1">EMA 20 / 200</div>
+                            <div id="metric-ema" class="text-base font-bold text-emerald-400">Above EMA</div>
+                            <div id="metric-ema-status" class="text-[10px] text-slate-400">Uptrend</div>
+                        </div>
+
+                        <div class="bg-dark-700/60 p-2.5 rounded-lg border border-dark-600/50">
+                            <div class="text-[11px] text-slate-400 mb-1">Support / Resist</div>
+                            <div id="metric-levels" class="text-xs font-bold text-slate-200 font-mono">S: -- / R: --</div>
+                            <div id="metric-levels-status" class="text-[10px] text-purple-400">Range Bound</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 text-xs text-slate-400 flex items-center justify-between border-t border-dark-700/80 pt-2">
+                        <span class="flex items-center gap-1.5">
+                            <i class="fa-solid fa-circle-info text-brand-blue"></i>
+                            Indikator diperbarui otomatis sesuai pergerakan pasangan aset.
+                        </span>
+                        <button id="btn-recalc-indicators" class="text-brand-blue hover:underline text-[11px]">Refresh Data</button>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+        <!-- Right Column: AI & News Workspace Tabs (lg:col-span-4) -->
+        <div class="lg:col-span-4 flex flex-col bg-dark-800 rounded-xl border border-dark-700 shadow-xl overflow-hidden h-[750px] lg:h-auto">
+            
+            <!-- Navigation Tabs -->
+            <div class="bg-dark-800 border-b border-dark-700 flex overflow-x-auto no-scrollbar">
+                <button data-tab="tab-chart-ai" class="tab-btn flex-1 min-w-[90px] py-3 px-3 text-xs font-semibold text-brand-cyan border-b-2 border-brand-cyan bg-dark-700/50 flex flex-col items-center gap-1 transition">
+                    <i class="fa-solid fa-chart-pie text-sm"></i>
+                    <span>Analisis Chart</span>
+                </button>
+                <button data-tab="tab-news-ai" class="tab-btn flex-1 min-w-[90px] py-3 px-3 text-xs font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex flex-col items-center gap-1 transition">
+                    <i class="fa-solid fa-newspaper text-sm"></i>
+                    <span>Berita & Sentiment</span>
+                </button>
+                <button data-tab="tab-signal-ai" class="tab-btn flex-1 min-w-[90px] py-3 px-3 text-xs font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex flex-col items-center gap-1 transition">
+                    <i class="fa-solid fa-bullseye text-sm"></i>
+                    <span>Sinyal & Laporan</span>
+                </button>
+                <button data-tab="tab-chat-ai" class="tab-btn flex-1 min-w-[90px] py-3 px-3 text-xs font-semibold text-slate-400 hover:text-slate-200 border-b-2 border-transparent flex flex-col items-center gap-1 transition">
+                    <i class="fa-solid fa-comments text-sm"></i>
+                    <span>Chat Gemini</span>
+                </button>
+            </div>
+
+            <!-- Tab Content Containers -->
+            <div class="flex-1 p-4 overflow-y-auto custom-scrollbar relative">
+                
+                <!-- TAB 1: CHART TECHNICAL AI ANALYSIS -->
+                <div id="tab-chart-ai" class="tab-content flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-microchip text-brand-cyan"></i> Gemini Technical AI
+                            </h2>
+                            <p class="text-xs text-slate-400">Analisis struktur pola price action & indikator</p>
+                        </div>
+                        <button id="btn-analyze-chart" class="px-3.5 py-1.5 rounded-lg bg-brand-blue hover:bg-blue-600 text-white text-xs font-semibold flex items-center gap-1.5 shadow transition">
+                            <i class="fa-solid fa-play"></i> Analisis Chart
+                        </button>
+                    </div>
+
+                    <!-- AI Result Output Container -->
+                    <div id="chart-ai-output" class="bg-dark-900/90 rounded-xl p-4 border border-dark-700 min-h-[350px] text-xs text-slate-300 leading-relaxed space-y-3 font-sans">
+                        <div class="flex flex-col items-center justify-center text-center py-12 text-slate-500">
+                            <i class="fa-solid fa-chart-line text-4xl mb-3 text-slate-600"></i>
+                            <p class="font-medium text-slate-400">Siap Menganalisis Chart</p>
+                            <p class="text-[11px] max-w-xs mt-1">Klik tombol <strong class="text-brand-cyan">Analisis Chart</strong> di atas untuk meminta Gemini AI mengevaluasi kondisi grafik saat ini.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: MARKET NEWS & SENTIMENT ANALYSIS -->
+                <div id="tab-news-ai" class="tab-content hidden flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-newspaper text-purple-400"></i> Berita & Sentiment Pasar
+                            </h2>
+                            <p class="text-xs text-slate-400">Berita real-time & skor sentiment AI</p>
+                        </div>
+                        <button id="btn-analyze-news" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow transition">
+                            <i class="fa-solid fa-brain"></i> Analisis Sentiment
+                        </button>
+                    </div>
+
+                    <!-- Sentiment Summary Box -->
+                    <div id="sentiment-summary-box" class="bg-gradient-to-r from-dark-700 to-dark-800 p-3.5 rounded-xl border border-dark-600 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div id="sentiment-score-badge" class="w-12 h-12 rounded-xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 flex items-center justify-center font-bold text-lg">
+                                68%
+                            </div>
+                            <div>
+                                <div class="text-xs text-slate-400">Sentiment AI General</div>
+                                <div id="sentiment-label" class="text-sm font-bold text-emerald-400">BULLISH MODERAT</div>
+                            </div>
+                        </div>
+                        <button id="btn-refresh-news" class="text-xs text-slate-400 hover:text-white px-2 py-1 bg-dark-600/50 rounded border border-dark-600">
+                            <i class="fa-solid fa-arrows-rotate"></i> Update News
+                        </button>
+                    </div>
+
+                    <!-- AI Sentiment Analysis Output -->
+                    <div id="news-ai-output" class="hidden bg-dark-900/90 rounded-xl p-3.5 border border-purple-900/40 text-xs text-slate-300">
+                        <!-- Markdown result will appear here -->
+                    </div>
+
+                    <!-- News List Container -->
+                    <div class="space-y-2.5" id="news-feed-list">
+                        <!-- News Items dynamically injected by news.js -->
+                        <div class="text-center py-8 text-slate-500 text-xs">
+                            <i class="fa-solid fa-spinner fa-spin text-lg mb-2"></i>
+                            <p>Mengambil berita pasar terbaru...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: COMBINED STRATEGY REPORT -->
+                <div id="tab-signal-ai" class="tab-content hidden flex flex-col gap-4">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-shield-halved text-emerald-400"></i> Strategic AI Report
+                            </h2>
+                            <p class="text-xs text-slate-400">Sintesis Chart + Berita untuk rekomendasi trading</p>
+                        </div>
+                    </div>
+
+                    <button id="btn-generate-report" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg transition">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Generate Combined Strategy Signal
+                    </button>
+
+                    <!-- Combined Report Output -->
+                    <div id="signal-ai-output" class="bg-dark-900/90 rounded-xl p-4 border border-dark-700 min-h-[350px] text-xs text-slate-300 leading-relaxed space-y-3 font-sans">
+                        <div class="flex flex-col items-center justify-center text-center py-12 text-slate-500">
+                            <i class="fa-solid fa-file-contract text-4xl mb-3 text-slate-600"></i>
+                            <p class="font-medium text-slate-400">Laporan Komprehensif</p>
+                            <p class="text-[11px] max-w-xs mt-1">Gabungkan analisis teknikal grafik dan berita fundamental dengan menekan tombol di atas.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: INTERACTIVE GEMINI CHAT -->
+                <div id="tab-chat-ai" class="tab-content hidden flex flex-col h-full">
+                    <!-- Chat Container Header -->
+                    <div class="flex items-center justify-between pb-2 border-b border-dark-700 mb-3">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-brand-cyan"></span>
+                            <span class="text-xs font-bold text-white">Asisten Trading Gemini AI</span>
+                        </div>
+                        <button id="btn-clear-chat" class="text-[11px] text-slate-400 hover:text-slate-200">
+                            <i class="fa-solid fa-trash-can mr-1"></i> Bersihkan
+                        </button>
+                    </div>
+
+                    <!-- Chat Messages Scroll Area -->
+                    <div id="chat-messages" class="flex-1 overflow-y-auto space-y-3 pr-1 text-xs min-h-[300px] max-h-[420px] custom-scrollbar">
+                        <!-- Initial Bot Greeting -->
+                        <div class="flex gap-2.5 items-start">
+                            <div class="w-7 h-7 rounded-lg bg-brand-blue/20 text-brand-cyan flex items-center justify-center shrink-0 text-xs font-bold">
+                                AI
+                            </div>
+                            <div class="bg-dark-700/80 p-3 rounded-xl rounded-tl-none border border-dark-600 text-slate-200 max-w-[85%]">
+                                Halo! Saya asisten AI Trading Anda. Tanyakan apa saja mengenai grafik <strong><span class="chat-symbol-name">BTCUSDT</span></strong>, strategi manajemen risiko, indikator, atau berita terkini!
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Chat Input Area -->
+                    <form id="chat-form" class="mt-3 flex gap-2">
+                        <input type="text" id="chat-input" placeholder="Tanyakan pada Gemini AI..." class="flex-1 bg-dark-900 border border-dark-700 rounded-lg px-3 py-2 text-xs text-slate-100 focus:outline-none focus:border-brand-blue transition">
+                        <button type="submit" id="btn-send-chat" class="px-3.5 py-2 rounded-lg bg-brand-blue hover:bg-blue-600 text-white text-xs font-semibold flex items-center justify-center transition">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+
+        </div>
+
+    </main>
+
+    <!-- SETTINGS MODAL -->
+    <div id="settings-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-dark-800 border border-dark-700 rounded-2xl w-full max-w-md p-6 shadow-2xl relative animate-fadeIn">
+            
+            <div class="flex items-center justify-between pb-4 border-b border-dark-700">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-sliders text-yellow-400"></i> Pengaturan Gemini AI API
+                </h3>
+                <button id="btn-close-settings" class="text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="mt-4 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Google Gemini API Key</label>
+                    <div class="relative">
+                        <input type="password" id="input-api-key" placeholder="AIzaSy..." class="w-full bg-dark-900 border border-dark-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-blue transition pr-10 font-mono">
+                        <button type="button" id="btn-toggle-key" class="absolute right-3 top-2.5 text-slate-400 hover:text-white text-xs">
+                            <i class="fa-solid fa-eye"></i>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Dapatkan API key gratis dari <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-brand-cyan underline">Google AI Studio</a>. API Key disimpan secara aman di browser Anda (localStorage).
+                    </p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Model Gemini</label>
+                    <select id="select-gemini-model" class="w-full bg-dark-900 border border-dark-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-blue transition">
+                        <option value="gemini-1.5-flash" selected>Gemini 1.5 Flash (Cepat & Direkomendasikan)</option>
+                        <option value="gemini-2.0-flash">Gemini 2.0 Flash (Generasi Terbaru)</option>
+                        <option value="gemini-1.5-pro">Gemini 1.5 Pro (Analisis Lebih Mendalam)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Gaya Analisis / Risk Profile</label>
+                    <select id="select-risk-profile" class="w-full bg-dark-900 border border-dark-600 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-brand-blue transition">
+                        <option value="balanced" selected>Seimbang (Day Trading & Swing)</option>
+                        <option value="conservative">Konservatif (Manajemen Risiko Ketat)</option>
+                        <option value="aggressive">Aggresif (Scalping & Momentum)</option>
+                    </select>
+                </div>
+
+                <div class="p-3 bg-dark-900/60 rounded-lg border border-dark-700 text-[11px] text-slate-400 flex gap-2">
+                    <i class="fa-solid fa-circle-info text-brand-blue shrink-0 mt-0.5"></i>
+                    <span>Jika kunci API tidak diisi, aplikasi akan menggunakan mode demonstrasi analisis berbasis indikator terintegrasi.</span>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-2">
+                <button id="btn-cancel-settings" class="px-4 py-2 rounded-lg bg-dark-700 hover:bg-dark-600 text-xs font-semibold text-slate-300 transition">
+                    Batal
+                </button>
+                <button id="btn-save-settings" class="px-5 py-2 rounded-lg bg-brand-blue hover:bg-blue-600 text-xs font-bold text-white shadow-lg transition">
+                    Simpan Pengaturan
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- NEWS DETAIL MODAL -->
+    <div id="news-detail-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-dark-800 border border-dark-700 rounded-2xl w-full max-w-lg p-6 shadow-2xl relative animate-fadeIn">
+            <div class="flex items-start justify-between pb-3 border-b border-dark-700">
+                <div>
+                    <span id="modal-news-source" class="text-[10px] px-2 py-0.5 rounded bg-brand-blue/20 text-brand-cyan uppercase tracking-wider font-bold">SOURCE</span>
+                    <h3 id="modal-news-title" class="text-sm font-bold text-white mt-1">Judul Berita</h3>
+                </div>
+                <button id="btn-close-news-modal" class="text-slate-400 hover:text-white transition">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <div class="mt-4 space-y-3 text-xs text-slate-300">
+                <div id="modal-news-body" class="leading-relaxed bg-dark-900 p-3 rounded-lg border border-dark-700 max-h-[250px] overflow-y-auto">
+                    Deskripsi berita...
+                </div>
+
+                <div id="modal-news-ai-summary" class="bg-purple-950/30 border border-purple-500/30 p-3 rounded-lg text-slate-200">
+                    <div class="font-bold text-purple-300 mb-1 flex items-center gap-1.5">
+                        <i class="fa-solid fa-brain"></i> Ringkasan AI Dampak Pasar:
+                    </div>
+                    <p id="modal-news-summary-text" class="text-[11px] text-slate-300">Memuat analisis...</p>
+                </div>
+            </div>
+
+            <div class="mt-5 flex justify-between items-center">
+                <span id="modal-news-date" class="text-[11px] text-slate-500">Time</span>
+                <a id="modal-news-link" href="#" target="_blank" class="px-4 py-1.5 rounded-lg bg-dark-700 hover:bg-dark-600 text-xs font-semibold text-brand-cyan border border-dark-600 transition flex items-center gap-1.5">
+                    <span>Baca Sumber Asli</span>
+                    <i class="fa-solid fa-up-right-from-square text-[10px]"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/config.js"></script>
+    <script src="js/gemini.js"></script>
+    <script src="js/news.js"></script>
+    <script src="js/tradingview.js"></script>
+    <script src="js/app.js"></script>
+</body>
+</html>
